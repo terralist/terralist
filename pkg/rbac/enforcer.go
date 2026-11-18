@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"terralist/pkg/auth"
 
 	"github.com/casbin/casbin/v2"
@@ -212,13 +213,43 @@ func EvaluateInline(policies []auth.Policy, resource, action, object string) boo
 	return hasAllow
 }
 
-// identitySubjects returns the subjects the user is known by.
+// reservedSubjectPrefix is the prefix of roles and groups, which are assigned by the
+// policy or by Terralist itself and must never be claimed by an identity.
+const reservedSubjectPrefix = "role:"
+
+// isAnonymous reports whether the user is the anonymous user built for
+// unauthenticated requests. Every login provider requires an e-mail, so an
+// authenticated user can never match it.
+func isAnonymous(user auth.User) bool {
+	return user.Name == SubjectAnonymous && user.Email == "" && len(user.Groups) == 0
+}
+
+// identitySubjects returns the subjects the user is known by. Names and e-mails
+// come from the identity provider and may be user-controlled, so those that look
+// like roles or groups are ignored.
 func identitySubjects(user auth.User) []string {
+	if isAnonymous(user) {
+		return []string{SubjectAnonymous}
+	}
+
+	identities := lo.Reject([]string{user.Name, user.Email}, func(identity string, _ int) bool {
+		if strings.HasPrefix(identity, reservedSubjectPrefix) {
+			log.Warn().
+				Str("user", user.String()).
+				Str("subject", identity).
+				Msg("Ignoring identity subject with a reserved prefix")
+
+			return true
+		}
+
+		return false
+	})
+
 	groups := lo.Map(user.Groups, func(group string, _ int) string {
 		return fmt.Sprintf("role:%s", group)
 	})
 
-	return lo.Uniq(append([]string{user.Name, user.Email}, groups...))
+	return lo.Uniq(append(identities, groups...))
 }
 
 // Protect checks if the user is authorized to perform the action on the resource and object,

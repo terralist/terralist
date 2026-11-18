@@ -36,6 +36,8 @@ Syntax: `g, <username>/<useremail>/role:<group>, <role>`
 - `<username>/<useremail>/role:<group>`: The entity to whom the role will be assigned. Depending on the OAuth provider implementation those values can represent different things; Usually, the `username` refers to the `sub` claim, while the `useremail` and `group` refers to a custom claims, which might not even be supported by the provider you are using. Check the OAuth provider documentation for more details.
 - `<role>`: The internal role to which the entity will be assigned.
 
+A username or e-mail starting with `role:` is ignored, so an identity can never claim a role or a group.
+
 <!-- TODO: Add proper oauth provider docs -->
 
 Below is a table that defines claims meaning for each OAuth provider.
