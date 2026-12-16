@@ -29,6 +29,7 @@ Terralist implements the [Terraform registry protocols](https://developer.hashic
 - **Storage backends**: store artifacts in AWS S3, Azure Blob, Google Cloud Storage, local filesystem, or proxy mode
 - **Prometheus metrics**: monitor uploads, downloads, API key usage, storage operations, and HTTP request latency
 - **Single binary**: no external dependencies, runs anywhere Go compiles to
+- **Customizable Module README**: bring your own README, based on golang templates.
 
 ## Quick start
 
