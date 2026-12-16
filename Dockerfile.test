@@ -1,4 +1,4 @@
-FROM public.ecr.aws/docker/library/debian:13
+FROM debian:13
 
 ARG TARGETOS
 ARG TARGETARCH
