@@ -7,11 +7,14 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"os"
 	"path"
 	"slices"
 	"strings"
 
 	"github.com/hashicorp/terraform-config-inspect/tfconfig"
+
+	"github.com/rs/zerolog/log"
 
 	"golang.org/x/text/encoding/unicode"
 	"golang.org/x/text/transform"
@@ -70,8 +73,26 @@ func generateModuleDocumentation(moduleFS *file.FS, rootRelativePath string) (st
 	buf := new(bytes.Buffer)
 	bw := bufio.NewWriter(buf)
 
-	if err := tfconfig.RenderMarkdown(bw, module); err != nil {
-		return "", err
+	templatePath, hasTemplate := os.LookupEnv(EnvDocsTemplatePath)
+
+	metadata, err := loadMetadata(moduleFS, rootRelativePath)
+	if err != nil {
+		log.Warn().
+			Err(err).
+			Msg("failed to load module documentation metadata; falling back to default")
+	}
+
+	if err := renderMarkdown(bw, module, metadata, templatePath); err != nil {
+		if hasTemplate {
+			log.Warn().
+				Str(EnvDocsTemplatePath, templatePath).
+				Err(err).
+				Msg("failed to render module documentation with override template; falling back to default")
+		}
+
+		if err := renderMarkdownDefault(bw, module, metadata); err != nil {
+			return "", fmt.Errorf("could not render module documentation: %w", err)
+		}
 	}
 
 	if err := bw.Flush(); err != nil {
