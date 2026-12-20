@@ -263,6 +263,20 @@ type Authorization struct {
 	AuthorityService services.AuthorityService
 }
 
+// withinAuthority reports whether an object is the authority itself, or one of
+// its artifacts.
+func withinAuthority(authority, resource, object string) bool {
+	switch resource {
+	case rbac.ResourceModules, rbac.ResourceProviders:
+		namespace, _, _ := strings.Cut(object, "/")
+		return strings.EqualFold(namespace, authority)
+	case rbac.ResourceAuthorities:
+		return strings.EqualFold(object, authority)
+	default:
+		return false
+	}
+}
+
 // CanPerform checks if a given subject can perform an action on a specified object
 // from a given resource API group.
 func (a *Authorization) CanPerform(subject auth.User, resource, action, object string) bool {
@@ -275,17 +289,12 @@ func (a *Authorization) CanPerform(subject auth.User, resource, action, object s
 		Logger()
 
 	// Enforce authority isolation for API key authenticated users.
-	// If user has an authority (from API key), they can only access their own authority's resources.
-	if subject.AuthorityID != "" && slices.Contains([]string{rbac.ResourceModules, rbac.ResourceProviders}, resource) {
-		if parts := strings.Split(object, "/"); len(parts) > 0 {
-			requestedNamespace := parts[0]
-			if !strings.EqualFold(requestedNamespace, subject.Authority) {
-				logger.Debug().
-					Str("requestedNamespace", requestedNamespace).
-					Msg("API key denied access to different authority")
-				return false
-			}
-		}
+	// If user has an authority (from API key), they act on behalf of its owner, but only within that authority.
+	if subject.AuthorityID != "" && !withinAuthority(subject.Authority, resource, object) {
+		logger.Debug().
+			Str("object", object).
+			Msg("API key denied access outside its authority")
+		return false
 	}
 
 	if slices.Contains([]string{rbac.ResourceModules, rbac.ResourceProviders}, resource) && action == rbac.ActionGet {

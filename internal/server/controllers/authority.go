@@ -128,6 +128,16 @@ func (c *DefaultAuthorityController) Subscribe(apis ...*gin.RouterGroup) {
 		func(ctx *gin.Context) {
 			body := handlers.MustGetFromContext[authority.AuthorityCreateDTO](ctx, "body")
 
+			// The API keys of an authority act on behalf of its owner, so nobody
+			// can be made an owner by someone else.
+			user := handlers.MustGetFromContext[auth.User](ctx, "user")
+			if body.Owner != "" && body.Owner != user.Email {
+				ctx.JSON(http.StatusForbidden, gin.H{
+					"errors": []string{"the owner of an authority can only be the user creating it"},
+				})
+				return
+			}
+
 			authority, err := c.AuthorityService.Create(*body)
 			if err != nil {
 				ctx.JSON(http.StatusConflict, gin.H{
