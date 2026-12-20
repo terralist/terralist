@@ -75,8 +75,6 @@ jobs:
 
           if [ "${IS_PRERELEASE}" = "true" ]; then
             echo "ghcr.io/$REPO_SLUG:pre-latest" >> $GITHUB_OUTPUT
-          else
-            echo "ghcr.io/$REPO_SLUG:latest" >> $GITHUB_OUTPUT
           fi
 
           echo "EOF" >> $GITHUB_OUTPUT
