@@ -111,11 +111,12 @@ A key can never be given more access than its creator has. Creating a key is rej
 
 - A creator allowed `modules, *, acme/*/*` can create a key with `modules, create, acme/*/aws`, but not one with `modules, *, *` or `*, *, acme/*/*`.
 - A creator restricted by a `deny` policy must restrict the key as well. If their role allows `modules, *, *` and denies `modules, *, acme/*`, they can create a key that allows `modules, *, *` only if the key also denies `modules, *, acme/*`.
-- An authority-linked API key can only grant access to the modules and providers of its own authority.
 
 The permissions are compared when the key is created. If the creator loses access later, the key keeps its policies until it is deleted or it expires.
 
 !!! note "To let a team manage its own keys, grant it the permissions its keys need together with `api-keys`. With `api-keys` alone, a manager can only create keys that manage keys of the same scope, besides what their other roles allow."
+
+The deprecated authority-linked API keys carry no policies. They act on behalf of the owner of their authority, but only on that authority, its modules and its providers. They cannot manage API keys or access the Settings page. An authority can only be owned by the user who created it.
 
 API keys can be created and managed from the Settings page in the web UI, or via the `/v1/api/api-keys` API endpoints. The web UI provides a form that constructs valid policies with context-sensitive object fields based on the selected resource type.
 

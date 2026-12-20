@@ -100,18 +100,48 @@ func TestCanPerform_AuthorityIsolation(t *testing.T) {
 				})
 			})
 
-			Convey("When accessing authorities resource (not modules/providers)", func() {
-				object := "other-authority"
+			Convey("When accessing their own authority", func() {
+				result := authorization.CanPerform(apiKeyUser, rbac.ResourceAuthorities, rbac.ActionGet, "My-Authority")
 
-				Convey("The isolation check should not apply", func() {
-					// For authorities resource, the enforcer handles it
-					// With readonly role and get action, this should pass
-					result := authorization.CanPerform(apiKeyUser, rbac.ResourceAuthorities, rbac.ActionGet, object)
-
-					Convey("Then access should be allowed by enforcer (readonly role)", func() {
-						So(result, ShouldBeTrue)
-					})
+				Convey("Then access should be decided by the enforcer (readonly role)", func() {
+					So(result, ShouldBeTrue)
 				})
+			})
+
+			Convey("When accessing a different authority", func() {
+				result := authorization.CanPerform(apiKeyUser, rbac.ResourceAuthorities, rbac.ActionGet, "other-authority")
+
+				Convey("Then access should be denied", func() {
+					So(result, ShouldBeFalse)
+				})
+			})
+		})
+
+		Convey("Given an API key of an authority owned by an admin", func() {
+			adminEnforcer, err := rbac.NewEnforcerFromString("g, admin@example.com, role:admin", "readonly")
+			So(err, ShouldBeNil)
+
+			authorization := &Authorization{
+				Enforcer:         adminEnforcer,
+				AuthorityService: mockAuthorityService,
+			}
+			apiKeyUser := auth.User{
+				Email:       "admin@example.com",
+				Authority:   "my-authority",
+				AuthorityID: "some-uuid-value",
+			}
+
+			Convey("Then the key can manage the authority and its artifacts", func() {
+				So(authorization.CanPerform(apiKeyUser, rbac.ResourceAuthorities, rbac.ActionUpdate, "my-authority"), ShouldBeTrue)
+				So(authorization.CanPerform(apiKeyUser, rbac.ResourceModules, rbac.ActionCreate, "my-authority/my-module/aws"), ShouldBeTrue)
+				So(authorization.CanPerform(apiKeyUser, rbac.ResourceProviders, rbac.ActionCreate, "my-authority/my-provider"), ShouldBeTrue)
+			})
+
+			Convey("Then the key has no access to anything else", func() {
+				So(authorization.CanPerform(apiKeyUser, rbac.ResourceAuthorities, rbac.ActionCreate, "other-authority"), ShouldBeFalse)
+				So(authorization.CanPerform(apiKeyUser, rbac.ResourceModules, rbac.ActionCreate, "other-authority/my-module/aws"), ShouldBeFalse)
+				So(authorization.CanPerform(apiKeyUser, rbac.ResourceApiKeys, rbac.ActionCreate, "my-authority"), ShouldBeFalse)
+				So(authorization.CanPerform(apiKeyUser, rbac.ResourceSettings, rbac.ActionGet, "page"), ShouldBeFalse)
 			})
 		})
 
