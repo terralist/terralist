@@ -1,6 +1,7 @@
 <script lang="ts">
   /* eslint-disable svelte/no-dom-manipulating */
   import { onDestroy, onMount } from 'svelte';
+  import MermaidDiagram from '@/components/MermaidDiagram.svelte';
   import context, { type Theme } from '@/context';
 
   type ShikiHighlighter = {
@@ -17,22 +18,12 @@
     }) => Promise<ShikiHighlighter>;
   };
 
-  type MermaidApi = {
-    initialize: (config: {
-      startOnLoad?: boolean;
-      securityLevel?: 'strict' | 'loose' | 'antiscript';
-      theme?: 'default' | 'dark' | 'forest' | 'neutral';
-    }) => void;
-    render: (id: string, text: string) => Promise<{ svg: string }>;
-  };
-
   export let lang: string | undefined;
   export let text: string | undefined;
   export let shiki: ShikiHighlighter | null = null;
-  export let mermaid: MermaidApi | null = null;
 
   let codeEl: HTMLElement | null = null;
-  let mermaidEl: HTMLElement | null = null;
+  let diagramFailed = false;
   let copied = false;
   let copyResetTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -80,9 +71,7 @@
   let renderToken = 0;
 
   let shikiHighlighter: ShikiHighlighter | null = null;
-  let mermaidFallback: MermaidApi | null = null;
   let shikiLoading: Promise<void> | null = null;
-  let mermaidLoading: Promise<void> | null = null;
 
   const ensureShiki = async (): Promise<ShikiHighlighter | null> => {
     if (shiki) return shiki;
@@ -120,30 +109,6 @@
     return shiki || shikiHighlighter;
   };
 
-  const ensureMermaid = async (): Promise<MermaidApi | null> => {
-    if (mermaid) return mermaid;
-    if (mermaidFallback) return mermaidFallback;
-    if (!mermaidLoading) {
-      mermaidLoading =
-        import('https://cdn.jsdelivr.net/npm/mermaid@10.9.0/+esm')
-          .then(module => {
-            mermaidFallback = module.default as MermaidApi;
-          })
-          .catch(err => {
-            console.error(
-              'Failed to load mermaid from CDN in MarkdownCode:',
-              err
-            );
-          })
-          .finally(() => {
-            mermaidLoading = null;
-          });
-    }
-
-    await mermaidLoading;
-    return mermaid || mermaidFallback;
-  };
-
   const applyHighlight = async (activeTheme: Theme): Promise<void> => {
     if (!codeEl || !text) return;
     const token = ++renderToken;
@@ -165,28 +130,6 @@
     }
   };
 
-  const renderMermaid = async (activeTheme: Theme): Promise<void> => {
-    if (!mermaidEl || !text) return;
-    const token = ++renderToken;
-    try {
-      const mermaidInstance = mermaid || (await ensureMermaid());
-      if (token !== renderToken || !mermaidEl) return;
-      if (!mermaidInstance) return;
-      mermaidInstance.initialize({
-        startOnLoad: false,
-        securityLevel: 'strict',
-        theme: activeTheme === 'dark' ? 'dark' : 'default'
-      });
-
-      const id = `mmd-${Math.random().toString(36).slice(2)}`;
-      const { svg } = await mermaidInstance.render(id, text);
-      if (token !== renderToken || !mermaidEl) return;
-      mermaidEl.innerHTML = svg;
-    } catch (err) {
-      console.error('Failed to render mermaid diagram:', err);
-    }
-  };
-
   let mounted = false;
   onMount(() => {
     mounted = true;
@@ -198,17 +141,13 @@
 
   // Re-render whenever the source, language, or theme changes. Guarded on
   // `mounted` so we don't race with `bind:this` before the DOM node exists.
-  $: if (mounted) {
-    if (lang === 'mermaid') {
-      renderMermaid($theme);
-    } else if (text) {
-      applyHighlight($theme);
-    }
+  $: if (mounted && text && lang !== 'mermaid') {
+    applyHighlight($theme);
   }
 </script>
 
-{#if lang === 'mermaid'}
-  <div class="md-mermaid" bind:this={mermaidEl}></div>
+{#if lang === 'mermaid' && text && !diagramFailed}
+  <MermaidDiagram {text} on:failed={() => (diagramFailed = true)} />
 {:else}
   <div class="md-code-block">
     <button
