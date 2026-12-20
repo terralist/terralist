@@ -40,8 +40,7 @@ jobs:
 
       - name: Deploy versioned documentation
         run: |
-          mike deploy ${GITHUB_REF#refs/tags/} latest --update-aliases --push
-          mike set-default latest --push
+          mike deploy ${GITHUB_REF#refs/tags/} --push
 
   goreleaser:
     name: GoReleaser
