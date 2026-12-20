@@ -14,6 +14,7 @@ import (
 
 	"github.com/ProtonMail/go-crypto/openpgp"
 	"github.com/ProtonMail/go-crypto/openpgp/armor"
+	"github.com/ProtonMail/go-crypto/openpgp/packet"
 	. "github.com/smartystreets/goconvey/convey"
 )
 
@@ -400,7 +401,12 @@ func TestParseShaSums(t *testing.T) {
 
 func TestVerifyArmoredShaSums(t *testing.T) {
 	Convey("Subject: Verifying an armored signature of a SHA256SUMS file", t, func() {
-		entity, err := openpgp.NewEntity("Signer", "", "signer@example.com", nil)
+		// OpenPGP rejects keys and signatures dated in the future, so both are
+		// dated well in the past to stay valid when the wall clock is stepped back.
+		signedAt := time.Now().Add(-time.Hour)
+		config := &packet.Config{Time: func() time.Time { return signedAt }}
+
+		entity, err := openpgp.NewEntity("Signer", "", "signer@example.com", config)
 		So(err, ShouldBeNil)
 
 		var key bytes.Buffer
@@ -411,7 +417,7 @@ func TestVerifyArmoredShaSums(t *testing.T) {
 
 		document := []byte("0000  terraform-provider-null_1.0.0_linux_amd64.zip\n")
 		var signature bytes.Buffer
-		So(openpgp.ArmoredDetachSign(&signature, entity, bytes.NewReader(document), nil), ShouldBeNil)
+		So(openpgp.ArmoredDetachSign(&signature, entity, bytes.NewReader(document), config), ShouldBeNil)
 
 		Convey("When the armored signature is checked against the signing key", func() {
 			keyID, err := SignatureVerifier{}.VerifyShaSums(document, signature.Bytes(), []GPGPublicKey{{KeyID: entity.PrimaryKey.KeyIdString(), ASCIIArmor: key.String()}})

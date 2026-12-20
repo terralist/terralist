@@ -22,8 +22,6 @@ import (
 	"terralist/pkg/cache/memory"
 	"terralist/pkg/registry"
 
-	"github.com/ProtonMail/go-crypto/openpgp"
-	"github.com/ProtonMail/go-crypto/openpgp/armor"
 	"github.com/google/uuid"
 	. "github.com/smartystreets/goconvey/convey"
 )
@@ -38,7 +36,7 @@ type fakeUpstream struct {
 	signature    map[string][]byte // version → detached signature
 	packages     map[string][]byte // file name → archive bytes
 	names        map[string]string // file name → file name advertised in the download document
-	entity       *openpgp.Entity
+	signer       *testSigner
 	requests     atomic.Int32
 	failing      atomic.Bool
 	listings     atomic.Int32  // version list requests
@@ -68,23 +66,16 @@ func newFakeUpstreamProvider(t *testing.T, providerName string, packageNames map
 func newFakeUpstreamPlatforms(t *testing.T, providerName string, packageNames map[string]string, platforms []registry.Platform) *fakeUpstream {
 	t.Helper()
 
-	entity, err := openpgp.NewEntity("Upstream", "", "upstream@example.com", nil)
-	if err != nil {
-		t.Fatalf("could not generate key: %v", err)
-	}
-
-	var armored bytes.Buffer
-	encoder, _ := armor.Encode(&armored, openpgp.PublicKeyType, nil)
-	_ = entity.Serialize(encoder)
-	_ = encoder.Close()
+	signer := newTestSigner(t, 0)
+	key := signer.key(t)
 
 	u := &fakeUpstream{
-		key:          registry.GPGPublicKey{KeyID: entity.PrimaryKey.KeyIdString(), ASCIIArmor: armored.String()},
+		key:          registry.GPGPublicKey{KeyID: key.KeyId, ASCIIArmor: key.AsciiArmor},
 		shaSums:      map[string][]byte{},
 		signature:    map[string][]byte{},
 		packages:     map[string][]byte{},
 		names:        map[string]string{},
-		entity:       entity,
+		signer:       signer,
 		providerName: providerName,
 		platforms:    platforms,
 	}
@@ -204,13 +195,8 @@ func newFakeUpstreamPlatforms(t *testing.T, providerName string, packageNames ma
 func (u *fakeUpstream) publishShaSums(t *testing.T, version, sums string) {
 	t.Helper()
 
-	var sig bytes.Buffer
-	if err := openpgp.DetachSign(&sig, u.entity, strings.NewReader(sums), nil); err != nil {
-		t.Fatalf("could not sign: %v", err)
-	}
-
 	u.shaSums[version] = []byte(sums)
-	u.signature[version] = sig.Bytes()
+	u.signature[version] = u.signer.sign(t, u.shaSums[version])
 }
 
 func (u *fakeUpstream) authority() *authority.Authority {
