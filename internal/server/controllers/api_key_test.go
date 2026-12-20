@@ -200,6 +200,77 @@ func TestApiKeyController_Create(t *testing.T) {
 			})
 		})
 
+		Convey("Given a user that manages keys and modules of a single team", func() {
+			policy := "p, test-user, api-keys, *, team-a, allow\n" +
+				"p, test-user, modules, *, acme/*/*, allow"
+			router, mockService := setupApiKeyRouter(t, user, policy)
+
+			create := func(policy apikey.CreatePolicyDTO) *httptest.ResponseRecorder {
+				jsonBody, _ := json.Marshal(apikey.CreateApiKeyDTO{
+					Name:     "ci-key",
+					Scope:    "team-a",
+					Policies: []apikey.CreatePolicyDTO{policy},
+				})
+
+				req := httptest.NewRequest(http.MethodPost, "/v1/api/api-keys/", bytes.NewBuffer(jsonBody))
+				req.Header.Set("Content-Type", "application/json")
+				w := httptest.NewRecorder()
+				router.ServeHTTP(w, req)
+
+				return w
+			}
+
+			Convey("When the key policy is within the permissions of the user", func() {
+				mockService.On("Create", "ci-key", "team-a", "test@example.com", 0, []apikey.Policy{
+					{Resource: "modules", Action: "*", Object: "acme/*/aws", Effect: "allow"},
+				}).Return(&apikey.CreatedApiKeyDTO{ID: "generated-uuid", Name: "ci-key", Key: "tlk_secret"}, nil)
+
+				w := create(apikey.CreatePolicyDTO{Resource: "modules", Action: "*", Object: "acme/*/aws", Effect: "allow"})
+
+				Convey("Then it should return 201", func() {
+					So(w.Code, ShouldEqual, http.StatusCreated)
+				})
+			})
+
+			for name, policy := range map[string]apikey.CreatePolicyDTO{
+				"allows everything":                {Resource: "*", Action: "*", Object: "*", Effect: "allow"},
+				"manages the keys of another team": {Resource: "api-keys", Action: "*", Object: "team-b", Effect: "allow"},
+				"covers modules of every team":     {Resource: "modules", Action: "create", Object: "*", Effect: "allow"},
+			} {
+				Convey("When the key policy "+name, func() {
+					w := create(policy)
+
+					Convey("Then it should return 403 and create no key", func() {
+						So(w.Code, ShouldEqual, http.StatusForbidden)
+						So(w.Body.String(), ShouldContainSubstring, "policies exceed the permissions of the grantor")
+						mockService.AssertNotCalled(t, "Create")
+					})
+				})
+			}
+		})
+
+		Convey("Given an API key that manages keys of a single team", func() {
+			key := &auth.User{
+				Name:           "apikey:some-id",
+				Email:          "test@example.com",
+				InlinePolicies: []auth.Policy{{Resource: "api-keys", Action: "*", Object: "team-a", Effect: "allow"}},
+			}
+			router, mockService := setupApiKeyRouter(t, key, "g, test@example.com, role:admin")
+
+			Convey("When it creates a key with the permissions of its creator", func() {
+				body := `{"name":"ci-key","scope":"team-a","policies":[{"resource":"*","action":"*","object":"*","effect":"allow"}]}`
+				req := httptest.NewRequest(http.MethodPost, "/v1/api/api-keys/", bytes.NewBufferString(body))
+				req.Header.Set("Content-Type", "application/json")
+				w := httptest.NewRecorder()
+				router.ServeHTTP(w, req)
+
+				Convey("Then it should return 403 and create no key", func() {
+					So(w.Code, ShouldEqual, http.StatusForbidden)
+					mockService.AssertNotCalled(t, "Create")
+				})
+			})
+		})
+
 		Convey("Given an authenticated user without create permission", func() {
 			// readonly role doesn't grant create
 			router, _ := setupApiKeyRouter(t, user, "")

@@ -112,7 +112,7 @@ p, lead@example.com, api-keys, *, team-a*, allow
 
 This matches `team-a`, `team-a-frontend`, `team-a-backend`, etc.
 
-The scope is purely organizational -- it does not affect what the API key can access. A key scoped to `team-a` can still have policies that grant access to resources across multiple authorities. The scope only controls who can manage the key itself.
+The scope is purely organizational -- it does not affect what the API key can access. A key scoped to `team-a` can still have policies that grant access to resources across multiple authorities, as long as the user creating it has that access (see [API Key Policies](#api-key-policies)). The scope only controls who can manage the key itself.
 
 ## API Key Policies
 
@@ -124,6 +124,15 @@ Each policy on an API key follows the same format as server-side policies:
 - `<action>`: The operation (`get`, `create`, `update`, `delete`, or `*`)
 - `<object>`: The object identifier (supports glob matching, same format as the table above)
 - `<effect>`: `allow` or `deny`
+
+A key can never be given more access than its creator has. Creating a key is rejected if its policies allow any action, on any object, that the creator is not authorized to perform. This applies to users and to API keys that create other keys:
+
+- A creator allowed `modules, *, acme/*/*` can create a key with `modules, create, acme/*/aws`, but not one with `modules, *, *` or `*, *, acme/*/*`.
+- A creator restricted by a `deny` policy must restrict the key as well. An admin denied `modules, *, acme/*` can create a key that allows `*, *, *` only if the key also denies `modules, *, acme/*`.
+
+The permissions are compared when the key is created. If the creator loses access later, the key keeps its policies until it is deleted or it expires.
+
+!!! note "To let a team manage its own keys, grant it the permissions its keys need together with `api-keys`. With `api-keys` alone, a manager can only create keys that manage keys of the same scope, besides what their other roles allow."
 
 API keys can be created and managed from the Settings page in the web UI, or via the `/v1/api/api-keys` API endpoints. The web UI provides a form that constructs valid policies with context-sensitive object fields based on the selected resource type.
 
