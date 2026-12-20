@@ -69,13 +69,15 @@ jobs:
         if [ "$version" = "dev" ]; then
           echo "result=ghcr.io/$REPO_SLUG:dev" >> $GITHUB_OUTPUT
         else
+          is_latest="$(.github/scripts/is-latest-release.sh "$version")"
+
           echo "result<<EOF" >> $GITHUB_OUTPUT
 
           echo "ghcr.io/$REPO_SLUG:$version" >> $GITHUB_OUTPUT
 
           if [ "${IS_PRERELEASE}" = "true" ]; then
             echo "ghcr.io/$REPO_SLUG:pre-latest" >> $GITHUB_OUTPUT
-          else
+          elif [ "$is_latest" = "true" ]; then
             echo "ghcr.io/$REPO_SLUG:latest" >> $GITHUB_OUTPUT
           fi
 
