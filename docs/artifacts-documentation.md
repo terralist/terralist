@@ -139,6 +139,8 @@ Terralist supports diagram creation using [Mermaid](https://mermaid.js.org/), a 
 
 Mermaid diagrams are automatically detected and rendered when present in README files. For optimal performance, the Mermaid library is loaded from CDN only when diagram code blocks are detected in the content.
 
+Each diagram is drawn in a sandboxed frame that has no access to the Terralist page or session. Links inside diagrams are disabled. If a diagram cannot be drawn, its source is shown instead.
+
 ```mermaid
 graph TD;
     A[Start] --> B[Process];
@@ -146,6 +148,10 @@ graph TD;
     C --> D[Deploy];
     D --> E[End];
 ```
+
+### Raw HTML
+
+README files can contain raw HTML, such as `<details>`, `<kbd>` or `<img>`. Terralist sanitizes the rendered HTML: it removes scripts, event handlers, forms, embedded documents and links with unsafe URL schemes.
 
 ### Emoji Shortcode Support
 

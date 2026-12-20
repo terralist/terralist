@@ -2,6 +2,7 @@ import { Marked, type Token } from 'marked';
 import markedAlert from 'marked-alert';
 import markedFootnote from 'marked-footnote';
 
+import { sanitizeHtml } from './sanitize';
 import { Slugger } from './slugger';
 
 /**
@@ -142,6 +143,9 @@ const rewriteFragmentLinksForSpaHash = (
  *     wrapper replaces with `MarkdownCode` instances so Shiki and Mermaid
  *     can run client-side.
  *
+ * The source is untrusted, so the final HTML is sanitized before it is
+ * returned.
+ *
  * A fresh `Marked` instance and `Slugger` are created on every call so that
  * heading IDs and footnote numbering are scoped to a single document and do
  * not leak across renders.
@@ -214,5 +218,5 @@ export const render = (source: string, options?: RenderOptions): string => {
     }
   });
 
-  return marked.parse(source, { async: false });
+  return sanitizeHtml(marked.parse(source, { async: false }));
 };

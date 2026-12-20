@@ -143,7 +143,9 @@ test.describe('GitHub Flavored Markdown rendering', () => {
       'echo "hello, terralist"'
     );
 
-    await expect(markdown.locator('.md-mermaid svg')).toBeVisible({
+    const diagram = markdown.locator('iframe.md-mermaid');
+    await expect(diagram).toHaveAttribute('sandbox', 'allow-scripts');
+    await expect(diagram.contentFrame().locator('svg')).toBeVisible({
       timeout: 10_000,
     });
   });

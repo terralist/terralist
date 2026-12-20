@@ -303,14 +303,10 @@
   color: #3fb950;
 }
 
-/* Mermaid diagrams — center horizontally inside the doc panel. */
+/* Mermaid diagrams — the frame centers the diagram and reports its height. */
 .markdown-body .md-mermaid {
-  display: flex;
-  justify-content: center;
+  display: block;
+  width: 100%;
+  border: 0;
   margin-bottom: 1rem;
-}
-
-.markdown-body .md-mermaid svg {
-  max-width: 100%;
-  height: auto;
 }
