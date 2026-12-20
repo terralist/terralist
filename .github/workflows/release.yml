@@ -40,8 +40,15 @@ jobs:
 
       - name: Deploy versioned documentation
         run: |
-          mike deploy ${GITHUB_REF#refs/tags/} latest --update-aliases --push
-          mike set-default latest --push
+          version="${GITHUB_REF#refs/tags/}"
+          is_latest="$(.github/scripts/is-latest-release.sh "$version")"
+
+          if [ "$is_latest" = "true" ]; then
+            mike deploy "$version" latest --update-aliases --push
+            mike set-default latest --push
+          else
+            mike deploy "$version" --push
+          fi
 
   goreleaser:
     name: GoReleaser
@@ -53,6 +60,11 @@ jobs:
 
       - name: Set release version
         run: echo "RELEASE_VERSION=${GITHUB_REF#refs/*/}" >> $GITHUB_ENV
+
+      - name: Check if this is the latest release
+        run: |
+          is_latest="$(.github/scripts/is-latest-release.sh "${GITHUB_REF#refs/tags/}")"
+          echo "IS_LATEST=$is_latest" >> $GITHUB_ENV
 
       - name: Set the commit hash
         run: echo "COMMIT_HASH=$(git rev-parse --short HEAD)" >> $GITHUB_ENV

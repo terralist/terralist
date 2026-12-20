@@ -39,5 +39,7 @@ release:
 
   prerelease: auto
 
+  make_latest: "{{ .Env.IS_LATEST }}"
+
 snapshot:
   version_template: "{{ incpatch .Version }}-next"
