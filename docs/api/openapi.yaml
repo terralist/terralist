@@ -28,6 +28,10 @@ info:
     Webhooks are authenticated by their `X-Hub-Signature-256` signature,
     computed with [`gh-webhook-secret`](../configuration.md#gh-webhook-secret).
 
+    The session cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` over HTTPS.
+    A cross-origin request other than `GET`, `HEAD` or `OPTIONS` is not
+    authenticated by it. An API key or token is not affected.
+
     Once authenticated, each route checks the caller's
     [RBAC policies](../user-guide/rbac-configuration.md) for the action it
     lists.
@@ -43,7 +47,19 @@ info:
     ```
 
     When the caller may not perform an action, the response is a `403` with
-    an empty body.
+    an empty body. The one exception is creating an API key with
+    [more access than the caller has](#create-an-api-key), which lists the
+    reason.
+
+    A failed upload answers a status telling whether retrying it can help,
+    on every upload route, webhooks included:
+
+    | Status | Meaning |
+    |---|---|
+    | `409` | The upload is refused: the version already exists, the signature does not verify, or the request is invalid. Retrying it does not help. |
+    | `422` | The source or its content is refused: a source other than `http`, `https` or git, a private address, a file not matching its checksum, or an archive that cannot be decompressed. |
+    | `500` | The files could not be stored. Retry once the storage is available again. |
+    | `502` | The referenced files could not be downloaded, for example because the URL answers `404` or cannot be reached. Retry once the source is available again. |
 
     ## Example
 
@@ -151,8 +167,10 @@ paths:
       operationId: getMetrics
       summary: Prometheus metrics
       description: >-
-        Served on the main port only when [`metrics-port`](../configuration.md#metrics-port)
-        is not set; otherwise it is served on that port. See [Monitoring and Observability](../user-guide/monitoring.md).
+        Served on the port set by [`metrics-port`](../configuration.md#metrics-port),
+        `9090` by default, and on the main port only when it is `0`. The artifact and
+        request counters are labelled by authority and artifact name. See
+        [Monitoring and Observability](../user-guide/monitoring.md).
       security: []
       responses:
         "200":
@@ -617,7 +635,9 @@ paths:
         - `<version>.json`: lists the installation packages of a version. The
           `url` of each package may be temporary. Each package carries its
           `zh:` hash, the sha256 of the package, preceded by its `h1:` hash when
-          the uploader provided one.
+          the uploader provided one. Platforms pulled from an upstream are listed
+          only when their download details can be read from the upstream and
+          its signed `SHA256SUMS` file lists the package.
         - a package file name, such as `terraform-provider-null_3.2.4_linux_amd64.zip`:
           redirects to the package in storage, fetching it from the upstream
           registry first when the caller may create the provider or presents
@@ -724,6 +744,9 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/AuthorityNotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UploadRefused" }
+        "500": { $ref: "#/components/responses/StorageFailure" }
+        "502": { $ref: "#/components/responses/DownloadFailure" }
 
   /v1/api/modules/{namespace}/{name}/{provider}/{version}/upload-files:
     post:
@@ -755,7 +778,8 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/AuthorityNotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "500": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/UploadRefused" }
+        "500": { $ref: "#/components/responses/StorageFailure" }
 
   /v1/api/modules/{namespace}/{name}/{provider}/{version}/fetch:
     post:
@@ -866,7 +890,8 @@ paths:
         The files are downloaded from `http` or `https` URLs; other sources are
         refused. `headers` are sent with every download. When a storage backend
         holds the files, the `SHA256SUMS` signature must verify with one of the
-        authority keys.
+        authority keys, so the authority needs at least one
+        [signing key](#add-a-signing-key).
       parameters:
         - $ref: "#/components/parameters/Namespace"
         - $ref: "#/components/parameters/ProviderName"
@@ -898,6 +923,9 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/AuthorityNotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UploadRefused" }
+        "500": { $ref: "#/components/responses/StorageFailure" }
+        "502": { $ref: "#/components/responses/DownloadFailure" }
 
   /v1/api/providers/{namespace}/{name}/{version}/upload-files:
     post:
@@ -959,12 +987,15 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/AuthorityNotFound" }
         "409":
-          description: The packages could not be stored.
+          description: >-
+            The upload is refused: the version already exists, a package is not
+            listed or does not match, or the signature does not verify.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Errors" }
               example:
                 errors: ["package terraform-provider-null_3.2.4_linux_amd64.zip does not match its SHA256SUMS entry"]
+        "500": { $ref: "#/components/responses/StorageFailure" }
 
   /v1/api/providers/{namespace}/{name}/{version}/fetch:
     post:
@@ -1075,6 +1106,9 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/AuthorityNotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UploadRefused" }
+        "500": { $ref: "#/components/responses/StorageFailure" }
+        "502": { $ref: "#/components/responses/DownloadFailure" }
 
   /v1/api/providers/{namespace}/{name}/webhook/{vcs}:
     post:
@@ -1102,6 +1136,9 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/AuthorityNotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UploadRefused" }
+        "500": { $ref: "#/components/responses/StorageFailure" }
+        "502": { $ref: "#/components/responses/DownloadFailure" }
 
   /v1/api/authorities/:
     get:
@@ -1197,11 +1234,10 @@ paths:
         `update` action on the authority.
 
         - `name` cannot be changed.
-        - Keys missing from `keys` are removed; send the keys returned by the
-          `get` route to keep them.
+        - Keys are not changed; manage them through the `keys` routes.
         - Leave `upstream_token` out to keep the stored token.
         - Upstream rules are not changed; manage them through the `rules`
-          routes.
+          routes. The response does not list them.
       requestBody:
         required: true
         content:
@@ -1266,7 +1302,10 @@ paths:
       tags: [Authorities]
       operationId: removeAuthorityKey
       summary: Remove a signing key
-      description: Requires the `delete` action on the authority.
+      description: >-
+        Requires the `delete` action on the authority. The authority is kept
+        when its last key is removed, but it accepts no signed provider uploads
+        until a key is added.
       parameters:
         - $ref: "#/components/parameters/AuthorityId"
         - { name: keyId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1374,7 +1413,9 @@ paths:
       description: >-
         Creates an API key with its own RBAC policies. Requires the `create`
         action on `api-keys` for the given `scope`, which decides who can
-        manage the key (see [API Key Scopes](../user-guide/rbac-configuration.md#api-key-scopes)).
+        manage the key (see [API Key Scopes](../user-guide/rbac-configuration.md#api-key-scopes)),
+        and every permission that the policies of the key allow (see
+        [API Key Policies](../user-guide/rbac-configuration.md#api-key-policies)).
         The key value is returned only in this response; only a hash of it is
         kept.
       requestBody:
@@ -1407,7 +1448,15 @@ paths:
               example:
                 errors: ["policy 0: invalid resource \"foo\"; must be one of: modules, providers, authorities, api-keys"]
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403":
+          description: >-
+            The caller may not create keys in this scope (empty body), or the
+            policies give the key more access than the caller has.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Errors" }
+              example:
+                errors: ["policies exceed the permissions of the grantor: create on modules"]
 
   /v1/api/api-keys/{id}:
     delete:
@@ -1643,7 +1692,9 @@ components:
       description: >-
         The web UI session. The cookie is `_session` with the `cookie`
         [session store](../configuration.md#session-store), and `_session_id`
-        with the `database` one.
+        with the `database` one. It is `HttpOnly`, `SameSite=Lax`, and `Secure`
+        over HTTPS. A cross-origin request other than `GET`, `HEAD` or
+        `OPTIONS` is not authenticated by the cookie.
     webhookSignature:
       x-label: webhook signature
       type: apiKey
@@ -1750,6 +1801,21 @@ components:
           schema: { $ref: "#/components/schemas/Errors" }
     Conflict:
       description: The operation was refused.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Errors" }
+    UploadRefused:
+      description: The source or its content is refused. Retrying it does not help.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Errors" }
+    StorageFailure:
+      description: The files could not be stored. Retry once the storage is available again.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Errors" }
+    DownloadFailure:
+      description: The referenced files could not be downloaded. Retry once the source is available again.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Errors" }
@@ -1913,7 +1979,8 @@ components:
       type: object
       properties:
         versions:
-          type: array
+          type: [array, "null"]
+          description: "`null` when there is no version to list."
           items:
             type: object
             properties:
@@ -2058,6 +2125,7 @@ components:
           items: { $ref: "#/components/schemas/UpstreamRule" }
         keys:
           type: array
+          readOnly: true
           items: { $ref: "#/components/schemas/AuthorityKey" }
 
     AuthorityCreate:
@@ -2153,8 +2221,8 @@ components:
           description: The main provider of a module; empty for a provider.
         type: { type: string, enum: [module, provider] }
         versions: { type: array, items: { type: string } }
-        created_at: { type: string }
-        updated_at: { type: string }
+        created_at: { type: string, format: date-time, description: "UTC, RFC 3339." }
+        updated_at: { type: string, format: date-time, description: "UTC, RFC 3339." }
 
     ArtifactVersions:
       type: object
