@@ -86,6 +86,17 @@ func (c *DefaultApiKeyController) Subscribe(apis ...*gin.RouterGroup) {
 				return p.ToModel()
 			})
 
+			// The policies of a key are evaluated on their own, so they must
+			// not give the key more access than its creator has.
+			if err := c.Authorization.Enforcer.CheckGrant(*user, lo.Map(policies, func(p apikey.Policy, _ int) auth.Policy {
+				return p.ToAuthPolicy()
+			})); err != nil {
+				ctx.JSON(http.StatusForbidden, gin.H{
+					"errors": []string{err.Error()},
+				})
+				return
+			}
+
 			created, err := c.Service.Create(body.Name, body.Scope, user.Email, body.ExpireIn, policies)
 			if err != nil {
 				ctx.JSON(http.StatusBadRequest, gin.H{

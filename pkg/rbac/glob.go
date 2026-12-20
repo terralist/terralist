@@ -3,7 +3,6 @@ package rbac
 import (
 	"strings"
 
-	"github.com/gobwas/glob"
 	"github.com/rs/zerolog/log"
 )
 
@@ -24,11 +23,13 @@ func globMatch(args ...any) (any, error) {
 		return false, nil
 	}
 
-	compiledGlob, err := glob.Compile(strings.ToLower(pattern))
-	if err != nil {
+	// Requests are matched by the same automaton that CheckGrant compares
+	// policies with, so that both agree on what a pattern matches.
+	matcher := newAutomaton()
+	if err := matcher.add(pattern, heldAllow); err != nil {
 		log.Warn().Err(err).Str("pattern", pattern).Msg("failed to compile glob pattern")
 		return false, nil
 	}
 
-	return compiledGlob.Match(strings.ToLower(val)), nil
+	return matcher.matches(strings.ToLower(val)), nil
 }

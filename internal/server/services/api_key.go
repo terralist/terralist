@@ -56,12 +56,7 @@ func (s *DefaultApiKeyService) Authenticate(key string) (*auth.User, error) {
 		Name:  fmt.Sprintf("apikey:%s", k.ID.String()),
 		Email: k.CreatedBy,
 		InlinePolicies: lo.Map(k.Policies, func(p apikey.Policy, _ int) auth.Policy {
-			return auth.Policy{
-				Resource: p.Resource,
-				Action:   p.Action,
-				Object:   p.Object,
-				Effect:   p.Effect,
-			}
+			return p.ToAuthPolicy()
 		}),
 	}
 

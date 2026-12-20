@@ -45,6 +45,21 @@ func TestGlobMatchRBACCases(t *testing.T) {
 		{"provider pattern in another case", "hashicorp/aws", "HashiCorp/*", true},
 		{"module slug in another case", "MySpace/My-Module/AWS", "myspace/*/aws", true},
 
+		// Wildcards match text of their own
+		{"wildcard between overlapping texts", "acme/aws", "acme/*/aws", false},
+		{"wildcard matching empty text", "acme//aws", "acme/*/aws", true},
+		{"single character missing", "team-", "team-?", false},
+
+		// Alternatives and character classes
+		{"alternative", "beta/aws", "{acme,beta}/*", true},
+		{"alternative no match", "gamma/aws", "{acme,beta}/*", false},
+		{"alternative with wildcard", "acme-prod/vpc/aws", "{acme-*,beta}/*/*", true},
+		{"class", "team-b", "team-[ab]", true},
+		{"class no match", "team-c", "team-[ab]", false},
+		{"negated class", "team-c", "team-[!a-b]", true},
+		{"escaped wildcard", "team-a", `team-\*`, false},
+		{"multi-byte characters", "équipe/aws", "?quipe/*", true},
+
 		// Invalid pattern
 		{"invalid pattern", "foo.txt", "[*.txt", false},
 	}

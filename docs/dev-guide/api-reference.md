@@ -1071,7 +1071,7 @@ curl -L \
 POST /v1/api/api-keys/
 ```
 
-Create a API key with RBAC policies. Requires `create` permission on `api-keys` for the specified scope.
+Create a API key with RBAC policies. Requires `create` permission on `api-keys` for the specified scope, and every permission that the policies of the key allow (see [API Key Policies](../user-guide/rbac-configuration.md#api-key-policies)).
 
 The `scope` field is required and determines who can manage the key via RBAC policies (see [API Key Scopes](../user-guide/rbac-configuration.md#api-key-scopes)).
 
@@ -1135,6 +1135,16 @@ curl -L -X POST \
       "errors": [
         "Authorization: missing",
         "X-API-Key: missing"
+      ]
+    }
+    ```
+
+=== "Status 403"
+
+    ``` json
+    {
+      "errors": [
+        "policies exceed the permissions of the grantor: create on modules"
       ]
     }
     ```
