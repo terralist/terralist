@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/terralist.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1235,7 +1235,7 @@
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>p, lead@example.com, api-keys, *, team-a*, allow
 </span></code></pre></div>
 <p>This matches <code>team-a</code>, <code>team-a-frontend</code>, <code>team-a-backend</code>, etc.</p>
-<p>The scope is purely organizational -- it does not affect what the API key can access. A key scoped to <code>team-a</code> can still have policies that grant access to resources across multiple authorities. The scope only controls who can manage the key itself.</p>
+<p>The scope is purely organizational -- it does not affect what the API key can access. A key scoped to <code>team-a</code> can still have policies that grant access to resources across multiple authorities, as long as the user creating it has that access (see <a href="#api-key-policies">API Key Policies</a>). The scope only controls who can manage the key itself.</p>
 <h2 id="api-key-policies">API Key Policies<a class="headerlink" href="#api-key-policies" title="Permanent link">¶</a></h2>
 <p>API keys carry their own RBAC policies. When authenticating with an API key, the key's inline policies are evaluated directly -- the server-side policy file is not consulted.</p>
 <p>Each policy on an API key follows the same format as server-side policies:</p>
@@ -1245,6 +1245,15 @@
 <li><code>&lt;object&gt;</code>: The object identifier (supports glob matching, same format as the table above)</li>
 <li><code>&lt;effect&gt;</code>: <code>allow</code> or <code>deny</code></li>
 </ul>
+<p>A key can never be given more access than its creator has. Creating a key is rejected if its policies allow any action, on any object, that the creator is not authorized to perform. This applies to users and to API keys that create other keys:</p>
+<ul>
+<li>A creator allowed <code>modules, *, acme/*/*</code> can create a key with <code>modules, create, acme/*/aws</code>, but not one with <code>modules, *, *</code> or <code>*, *, acme/*/*</code>.</li>
+<li>A creator restricted by a <code>deny</code> policy must restrict the key as well. An admin denied <code>modules, *, acme/*</code> can create a key that allows <code>*, *, *</code> only if the key also denies <code>modules, *, acme/*</code>.</li>
+</ul>
+<p>The permissions are compared when the key is created. If the creator loses access later, the key keeps its policies until it is deleted or it expires.</p>
+<div class="admonition note">
+<p class="admonition-title">To let a team manage its own keys, grant it the permissions its keys need together with <code>api-keys</code>. With <code>api-keys</code> alone, a manager can only create keys that manage keys of the same scope, besides what their other roles allow.</p>
+</div>
 <p>API keys can be created and managed from the Settings page in the web UI, or via the <code>/v1/api/api-keys</code> API endpoints. The web UI provides a form that constructs valid policies with context-sensitive object fields based on the selected resource type.</p>
 <div class="admonition note">
 <p class="admonition-title">The built-in <code>role:readonly</code> does not grant access to the <code>api-keys</code> resource. To allow a readonly user to view or manage API keys, add an explicit policy such as <code>p, &lt;user&gt;, api-keys, *, *, allow</code>. The <code>role:admin</code> role has full access to all resources, including API keys.</p>
