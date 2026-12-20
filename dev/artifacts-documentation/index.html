@@ -566,6 +566,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#raw-html" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Raw HTML
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#emoji-shortcode-support" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1188,6 +1199,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#raw-html" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Raw HTML
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#emoji-shortcode-support" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1328,12 +1350,15 @@
 <li><strong>Entity Relationship Diagrams</strong>: Database schema diagrams</li>
 </ul>
 <p>Mermaid diagrams are automatically detected and rendered when present in README files. For optimal performance, the Mermaid library is loaded from CDN only when diagram code blocks are detected in the content.</p>
+<p>Each diagram is drawn in a sandboxed frame that has no access to the Terralist page or session. Links inside diagrams are disabled. If a diagram cannot be drawn, its source is shown instead.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>graph TD;
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>    A[Start] --&gt; B[Process];
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>    B --&gt; C[Validate];
 </span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>    C --&gt; D[Deploy];
 </span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>    D --&gt; E[End];
 </span></code></pre></div>
+<h3 id="raw-html">Raw HTML<a class="headerlink" href="#raw-html" title="Permanent link">¶</a></h3>
+<p>README files can contain raw HTML, such as <code>&lt;details&gt;</code>, <code>&lt;kbd&gt;</code> or <code>&lt;img&gt;</code>. Terralist sanitizes the rendered HTML: it removes scripts, event handlers, forms, embedded documents and links with unsafe URL schemes.</p>
 <h3 id="emoji-shortcode-support">Emoji Shortcode Support<a class="headerlink" href="#emoji-shortcode-support" title="Permanent link">¶</a></h3>
 <p>README files support emoji shortcodes using the <a href="https://github.com/omnidan/node-emoji">node-emoji</a> library. You can use GitHub-style emoji shortcodes that are automatically converted to Unicode emojis:</p>
 <ul>
