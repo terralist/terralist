@@ -15,25 +15,26 @@ import (
 // testSigner is a signing identity an authority can hold the key of.
 type testSigner struct {
 	entity *openpgp.Entity
-	// signedAt is when signatures are made: within the lifetime of an
-	// expired key, now otherwise.
-	signedAt func() time.Time
+	// signedAt is when signatures are made, always within the key lifetime.
+	signedAt time.Time
 }
 
-// newTestSigner generates a signing identity, whose key expires after
-// lifetime when it is positive.
+// newTestSigner generates a signing identity. With a positive lifetime its key
+// has already expired, otherwise it never does.
+//
+// OpenPGP rejects keys and signatures dated in the future, so both are dated
+// well in the past to stay valid when the wall clock is stepped back.
 func newTestSigner(t *testing.T, lifetime time.Duration) *testSigner {
 	t.Helper()
 
-	config := &packet.Config{}
-	signedAt := time.Now
+	created := time.Now().Add(-time.Hour)
 	if lifetime > 0 {
-		// Backdate the key so that it is already expired, and sign while it
-		// was still valid.
-		created := time.Now().Add(-2 * lifetime)
-		config.Time = func() time.Time { return created }
-		config.KeyLifetimeSecs = uint32(lifetime.Seconds())
-		signedAt = func() time.Time { return created.Add(time.Second) }
+		created = time.Now().Add(-2 * lifetime)
+	}
+
+	config := &packet.Config{
+		Time:            func() time.Time { return created },
+		KeyLifetimeSecs: uint32(lifetime.Seconds()),
 	}
 
 	entity, err := openpgp.NewEntity("Signer", "", "signer@example.com", config)
@@ -41,7 +42,7 @@ func newTestSigner(t *testing.T, lifetime time.Duration) *testSigner {
 		t.Fatalf("could not generate key: %v", err)
 	}
 
-	return &testSigner{entity: entity, signedAt: signedAt}
+	return &testSigner{entity: entity, signedAt: created.Add(time.Second)}
 }
 
 // key returns the public key of the signer as an authority key.
@@ -68,7 +69,7 @@ func (s *testSigner) sign(t *testing.T, document []byte) []byte {
 	t.Helper()
 
 	var signature bytes.Buffer
-	config := &packet.Config{Time: s.signedAt}
+	config := &packet.Config{Time: func() time.Time { return s.signedAt }}
 	if err := openpgp.DetachSign(&signature, s.entity, bytes.NewReader(document), config); err != nil {
 		t.Fatalf("could not sign: %v", err)
 	}
