@@ -1,7 +1,6 @@
 package rbac
 
 import (
-	"github.com/gobwas/glob"
 	"github.com/rs/zerolog/log"
 )
 
@@ -21,11 +20,13 @@ func globMatch(args ...any) (any, error) {
 		return false, nil
 	}
 
-	compiledGlob, err := glob.Compile(pattern)
-	if err != nil {
+	// Requests are matched by the same automaton that CheckGrant compares
+	// policies with, so that both agree on what a pattern matches.
+	matcher := newAutomaton()
+	if err := matcher.add(pattern, origin{}); err != nil {
 		log.Warn().Err(err).Str("pattern", pattern).Msg("failed to compile glob pattern")
 		return false, nil
 	}
 
-	return compiledGlob.Match(val), nil
+	return matcher.matches(val), nil
 }

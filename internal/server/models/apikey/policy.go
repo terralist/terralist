@@ -1,6 +1,7 @@
 package apikey
 
 import (
+	"terralist/pkg/auth"
 	"terralist/pkg/database/entity"
 
 	"github.com/google/uuid"
@@ -30,6 +31,16 @@ type PolicyDTO struct {
 func (p Policy) ToDTO() PolicyDTO {
 	return PolicyDTO{
 		ID:       p.ID.String(),
+		Resource: p.Resource,
+		Action:   p.Action,
+		Object:   p.Object,
+		Effect:   p.Effect,
+	}
+}
+
+// ToAuthPolicy returns the policy in the form it is evaluated in.
+func (p Policy) ToAuthPolicy() auth.Policy {
+	return auth.Policy{
 		Resource: p.Resource,
 		Action:   p.Action,
 		Object:   p.Object,

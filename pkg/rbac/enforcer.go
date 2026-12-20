@@ -11,6 +11,7 @@ import (
 	"github.com/casbin/casbin/v2/model"
 	"github.com/casbin/casbin/v2/persist"
 	fileadapter "github.com/casbin/casbin/v2/persist/file-adapter"
+	casbinrbac "github.com/casbin/casbin/v2/rbac"
 	"github.com/casbin/govaluate"
 	stringadapter "github.com/qiangmzsx/string-adapter/v2"
 	"github.com/rs/zerolog/log"
@@ -83,6 +84,8 @@ var _ CasbinEnforcer = &casbin.Enforcer{}
 type CasbinEnforcer interface {
 	AddFunction(name string, function govaluate.ExpressionFunction)
 	AddPolicy(params ...any) (bool, error)
+	GetPolicy() ([][]string, error)
+	GetRoleManager() casbinrbac.RoleManager
 	GetRolesForUser(name string, domain ...string) ([]string, error)
 	BatchEnforce(rvals [][]any) ([]bool, error)
 }
@@ -140,14 +143,9 @@ func newEnforcer(adapter persist.Adapter, defaultRoleName string) (*Enforcer, er
 	}, nil
 }
 
-// enforce checks if the subject is allowed to perform the action on the resource and object.
-func (e *Enforcer) enforce(subjects []string, resource, object, action string) bool {
-	logger := log.With().
-		Strs("subjects", subjects).
-		Str("resource", resource).
-		Str("action", action).
-		Logger()
-
+// withRoles returns the subjects together with the roles assigned to them, or
+// the default role if none is assigned.
+func (e *Enforcer) withRoles(subjects []string) []string {
 	var roles []string
 
 	for _, subject := range subjects {
@@ -158,7 +156,7 @@ func (e *Enforcer) enforce(subjects []string, resource, object, action string) b
 		userRoles, err := e.enforcer.GetRolesForUser(subject)
 
 		if err != nil {
-			logger.Warn().Str("subject", subject).Err(err).Msg("Failed to get roles for user")
+			log.Warn().Strs("subjects", subjects).Str("subject", subject).Err(err).Msg("Failed to get roles for user")
 			continue
 		}
 
@@ -170,9 +168,13 @@ func (e *Enforcer) enforce(subjects []string, resource, object, action string) b
 		roles = []string{e.defaultRole}
 	}
 
+	return lo.Uniq(slices.Concat(subjects, roles))
+}
+
+// enforce checks if the subject is allowed to perform the action on the resource and object.
+func (e *Enforcer) enforce(subjects []string, resource, object, action string) bool {
 	// Evaluate all subjects and their roles against the policy.
-	allSubjects := lo.Uniq(append(subjects, roles...))
-	requests := lo.Map(allSubjects, func(subject string, _ int) []any {
+	requests := lo.Map(e.withRoles(subjects), func(subject string, _ int) []any {
 		return []any{subject, resource, action, object}
 	})
 
@@ -210,6 +212,15 @@ func EvaluateInline(policies []auth.Policy, resource, action, object string) boo
 	return hasAllow
 }
 
+// identitySubjects returns the subjects the user is known by.
+func identitySubjects(user auth.User) []string {
+	groups := lo.Map(user.Groups, func(group string, _ int) string {
+		return fmt.Sprintf("role:%s", group)
+	})
+
+	return lo.Uniq(append([]string{user.Name, user.Email}, groups...))
+}
+
 // Protect checks if the user is authorized to perform the action on the resource and object,
 // considering their origin. It returns an error if the user is not authorized.
 func (e *Enforcer) Protect(subject auth.User, resource, action, object string) error {
@@ -237,14 +248,7 @@ func (e *Enforcer) Protect(subject auth.User, resource, action, object string) e
 		return nil
 	}
 
-	subjects := lo.Uniq(
-		append(
-			[]string{subject.Name, subject.Email},
-			lo.Map(subject.Groups, func(group string, _ int) string {
-				return fmt.Sprintf("role:%s", group)
-			})...,
-		),
-	)
+	subjects := identitySubjects(subject)
 
 	if ok := e.enforce(subjects, resource, object, action); !ok {
 		log.Debug().
