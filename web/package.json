@@ -32,6 +32,7 @@
     "eslint-plugin-svelte": "^3.1.0",
     "github-markdown-css": "^5.8.1",
     "globals": "^16.0.0",
+    "jsdom": "^22.1.0",
     "postcss": "^8.5.6",
     "prettier": "^3.6.2",
     "prettier-eslint": "^16.4.2",
@@ -52,6 +53,7 @@
     "vitest": "^0.34.6"
   },
   "dependencies": {
+    "dompurify": "^3.5.1",
     "marked": "^15",
     "marked-alert": "^2",
     "marked-footnote": "^1",
