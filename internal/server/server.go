@@ -133,6 +133,9 @@ func NewServer(userConfig UserConfig, config Config) (*Server, error) {
 		Prefix: "/v1",
 	})
 
+	// Must be registered before any controller is subscribed to the group.
+	apiV1Group.RouterGroup().Use(handlers.NoStore())
+
 	jwtManager, err := jwt.New(userConfig.TokenSigningSecret)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create JWT manager: %v", err)
@@ -471,6 +474,8 @@ func NewServer(userConfig UserConfig, config Config) (*Server, error) {
 	rootGroup := api.NewRouterGroup(router, &api.RouterGroupOptions{
 		Prefix: "",
 	})
+	// Mirror responses depend on the caller's permissions, like the API ones.
+	rootGroup.RouterGroup().Use(handlers.NoStore())
 	rootGroup.Register(mirrorController)
 
 	authorityController := &controllers.DefaultAuthorityController{
