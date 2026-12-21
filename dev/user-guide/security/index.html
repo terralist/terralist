@@ -750,6 +750,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#running-behind-a-cache-or-cdn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running behind a cache or CDN
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1024,6 +1035,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#running-behind-a-cache-or-cdn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running behind a cache or CDN
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1061,6 +1083,10 @@
 <h4 id="serving-artifacts-from-a-private-network">Serving artifacts from a private network<a class="headerlink" href="#serving-artifacts-from-a-private-network" title="Permanent link">¶</a></h4>
 <p>If you host your module or provider artifacts on a host that only has a private address (for example an internal artifact server inside your cluster), the default behavior will block those fetches. In that case, set <code>fetch-allow-private-addresses</code> to <code>true</code>.</p>
 <p>Enabling this removes the protection above for every fetch, so only do this when the network the registry can reach is itself trusted.</p>
+<h3 id="running-behind-a-cache-or-cdn">Running behind a cache or CDN<a class="headerlink" href="#running-behind-a-cache-or-cdn" title="Permanent link">¶</a></h3>
+<p>Responses under <code>/v1</code> (the API) and <code>/providers</code> (the provider network mirror) depend on the caller's credentials and permissions. If a shared cache stores one of these responses, another caller may receive it.</p>
+<p>Terralist sends these responses with the <code>Cache-Control: no-store</code> header. This header tells caches not to store the response. However, some caches and CDNs can be configured to ignore this header. For example, Amazon CloudFront ignores <code>no-store</code> when the minimum TTL is greater than zero (see <a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Expiration.html">Manage how long content stays in the cache</a>).</p>
+<p>If you put a cache or CDN in front of Terralist, check that it does not store responses for these routes. For example, set the minimum TTL to zero, or turn off caching for these routes.</p>
 
 
 
