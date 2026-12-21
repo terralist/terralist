@@ -21,3 +21,11 @@ This behavior is controlled by [`fetch-allow-private-addresses`](../configuratio
 If you host your module or provider artifacts on a host that only has a private address (for example an internal artifact server inside your cluster), the default behavior will block those fetches. In that case, set `fetch-allow-private-addresses` to `true`.
 
 Enabling this removes the protection above for every fetch, so only do this when the network the registry can reach is itself trusted.
+
+### Running behind a cache or CDN
+
+Responses under `/v1` (the API) and `/providers` (the provider network mirror) depend on the caller's credentials and permissions. If a shared cache stores one of these responses, another caller may receive it.
+
+Terralist sends these responses with the `Cache-Control: no-store` header. This header tells caches not to store the response. However, some caches and CDNs can be configured to ignore this header. For example, Amazon CloudFront ignores `no-store` when the minimum TTL is greater than zero (see [Manage how long content stays in the cache](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Expiration.html)).
+
+If you put a cache or CDN in front of Terralist, check that it does not store responses for these routes. For example, set the minimum TTL to zero, or turn off caching for these routes.
