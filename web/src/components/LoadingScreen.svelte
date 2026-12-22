@@ -3,7 +3,8 @@
   <svg
     xmlns="http://www.w3.org/2000/svg"
     xmlns:xlink="http://www.w3.org/1999/xlink"
-    style="margin: auto; background: none; display: block; shape-rendering: auto;"
+    class="m-auto bg-none block"
+    shape-rendering="auto"
     width="8rem"
     height="8rem"
     viewBox="0 0 100 100"
